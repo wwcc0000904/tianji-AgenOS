@@ -11,7 +11,30 @@ class DeepSeekClient:
         api_key = os.environ.get("DEEPSEEK_API_KEY", "")
         api_base = os.environ.get("DEEPSEEK_API_BASE", "https://api.deepseek.com")
         self.client = OpenAI(api_key=api_key, base_url=api_base)
-        self.model = "deepseek-chat"
+        self.model = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
+
+    @staticmethod
+    def _record_usage(resp) -> None:
+        """9-26: 用量回流——按贾维斯 cost.ts 的行格式追加（成本盘按 source 自动聚合、护栏同账）"""
+        try:
+            import json as _json
+            from datetime import datetime, timedelta, timezone
+
+            u = getattr(resp, "usage", None)
+            if not u or not getattr(u, "total_tokens", 0):
+                return
+            det = getattr(u, "prompt_tokens_details", None)
+            row = {
+                "ts": datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="milliseconds"),
+                "source": "tianji",
+                "input": getattr(u, "prompt_tokens", 0) or 0,
+                "output": getattr(u, "completion_tokens", 0) or 0,
+                "cached": (getattr(det, "cached_tokens", 0) or 0) if det else 0,
+            }
+            with open("/Users/wangwei/claude_code_workplace/贾维斯/kernel/data/usage.jsonl", "a", encoding="utf-8") as f:
+                f.write(_json.dumps(row, ensure_ascii=False) + "\n")
+        except Exception:
+            pass  # 记账是增益不是依赖
 
     def _call(self, system_prompt: str, user_prompt: str, max_tokens: int = 512) -> str:
         """通用 LLM 调用"""
@@ -26,6 +49,7 @@ class DeepSeekClient:
             max_tokens=max_tokens,
             temperature=0.1,
         )
+        self._record_usage(resp)
         return resp.choices[0].message.content.strip()
 
     def analyze_sentiment(self, title: str, source: str = "", heat: int = 50) -> dict:
