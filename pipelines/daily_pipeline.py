@@ -1,4 +1,4 @@
-"""天玑投研 Agent — LangGraph 每日全流程管道
+"""天途投研 Agent — LangGraph 每日全流程管道
 
 数据流:
   DataAgent ──┐

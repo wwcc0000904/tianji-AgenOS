@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 执行 Agent（信号确认 + 交易指令生成）"""
+"""天途投研 Agent - 执行 Agent（信号确认 + 交易指令生成）"""
 from datetime import datetime
 from agents.base_agent import BaseAgent
 from core.types import AgentRole

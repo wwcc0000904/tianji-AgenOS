@@ -1,4 +1,4 @@
-"""天玑 A 股多因子投研 Agent - Flask API 服务（LangGraph DAG 编排）"""
+"""天途 A 股多因子投研 Agent - Flask API 服务（LangGraph DAG 编排）"""
 import sys
 import os
 import threading
@@ -18,7 +18,33 @@ from core.context_bus import ContextBus
 from core.agent_registry import AgentRegistry
 from core.types import AgentRole
 from pipelines.daily_pipeline import build_daily_graph, NODE_LABELS, NODE_COLORS
-from services.market_service import MarketService
+from services.market_service import MarketService, BUILTIN_NAMES
+
+
+def _normalize_ts_code(code: str) -> str:
+    """600519 → 600519.SH, 000001 → 000001.SZ"""
+    code = code.strip().upper()
+    if "." in code:
+        return code
+    if code.startswith("6"):
+        return code + ".SH"
+    return code + ".SZ"
+
+
+def _lookup_stock_name(code: str) -> str:
+    """从 BUILTIN_NAMES 查找股票名称，支持带/不带后缀"""
+    name = BUILTIN_NAMES.get(code)
+    if name:
+        return name
+    normalized = _normalize_ts_code(code)
+    name = BUILTIN_NAMES.get(normalized)
+    if name:
+        return name
+    # 从管道结果的 stock_names 查
+    names = pipeline_status["results"].get("stock_names", {})
+    name = names.get(code) or names.get(normalized)
+    return name or code
+
 
 # ── 初始化 ──
 bus = ContextBus()
@@ -101,7 +127,7 @@ def run_pipeline():
     pipeline_status["results"] = {}
 
     _log("管道", "═══════════════════════════════════════", "35")
-    _log("管道", f"天玑投研 Agent 全流程开始 [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]", "35")
+    _log("管道", f"天途投研 Agent 全流程开始 [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]", "35")
     _log("管道", f"拓扑层级: {compiled_graph.levels}", "35")
     _log("管道", "═══════════════════════════════════════", "35")
 
@@ -213,7 +239,14 @@ def api_reports():
 
 @app.route("/api/sectors")
 def api_sectors():
-    return jsonify({"sectors": pipeline_status["results"].get("hot_sectors", [])})
+    sectors = pipeline_status["results"].get("hot_sectors", [])
+    # 用 BUILTIN_NAMES 替换代码名称
+    for sec in sectors:
+        for s in sec.get("stocks", []):
+            name = s.get("name", "")
+            if "." in name or name == s.get("ts_code", ""):
+                s["name"] = _lookup_stock_name(s.get("ts_code", ""))
+    return jsonify({"sectors": sectors})
 
 
 @app.route("/api/account")
@@ -294,7 +327,19 @@ def api_watchlist():
         from storage.db import get_db
         db = get_db()
         rows = db.execute("SELECT ts_code, stock_name, added_at FROM watchlist ORDER BY added_at DESC").fetchall()
-        items = [{"ts_code": r[0], "stock_name": r[1], "added_at": r[2]} for r in rows]
+        items = []
+        for r in rows:
+            name = r[1]
+            # 修正名称：如果名称是代码或为空，重新查找
+            if not name or name == r[0] or "." not in name and name.isdigit():
+                name = _lookup_stock_name(r[0])
+                # 同时更新数据库
+                try:
+                    db.execute("UPDATE watchlist SET stock_name=? WHERE ts_code=?", (name, r[0]))
+                    db.commit()
+                except Exception:
+                    pass
+            items.append({"ts_code": r[0], "stock_name": name, "added_at": r[2]})
         return jsonify({"watchlist": items})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -307,8 +352,10 @@ def api_watchlist_add():
     stock_name = data.get("stock_name", "").strip()
     if not ts_code:
         return jsonify({"error": "ts_code 不能为空"}), 400
-    if not stock_name:
-        stock_name = ts_code
+    # 规范化代码：600519 → 600519.SH
+    ts_code = _normalize_ts_code(ts_code)
+    if not stock_name or stock_name == ts_code or stock_name == data.get("ts_code", "").strip():
+        stock_name = _lookup_stock_name(ts_code)
     try:
         from storage.db import get_db
         db = get_db()
@@ -317,12 +364,12 @@ def api_watchlist_add():
             (ts_code, stock_name, datetime.now().isoformat())
         )
         db.commit()
-        return jsonify({"status": "ok", "ts_code": ts_code})
+        return jsonify({"status": "ok", "ts_code": ts_code, "stock_name": stock_name})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 
-@app.route("/api/watchlist/<ts_code>", methods=["DELETE"])
+@app.route("/api/watchlist/<path:ts_code>", methods=["DELETE"])
 def api_watchlist_remove(ts_code):
     try:
         from storage.db import get_db
@@ -334,9 +381,10 @@ def api_watchlist_remove(ts_code):
         return jsonify({"error": str(e)}), 500
 
 
-@app.route("/api/watchlist/analyze/<ts_code>")
+@app.route("/api/watchlist/analyze/<path:ts_code>")
 def api_watchlist_analyze(ts_code):
     try:
+        ts_code = _normalize_ts_code(ts_code)
         result = market_service.analyze_stock(ts_code)
         return jsonify(result)
     except Exception as e:
@@ -350,7 +398,7 @@ if __name__ == "__main__":
 
     port = int(os.environ.get("FLASK_PORT", 8888))
     print("\033[1;35m" + "=" * 60)
-    print(f"  天玑 A 股多因子投研 Agent (LangGraph DAG)")
+    print(f"  天途 A 股多因子投研 Agent (LangGraph DAG)")
     print(f"  打开浏览器访问: http://localhost:{port}")
     print(f"  拓扑层级: {compiled_graph.levels}")
     print(f"  Level 0 并行: Data + Opinion")

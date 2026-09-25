@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 抽象基类"""
+"""天途投研 Agent - 抽象基类"""
 import time, sys, traceback
 from datetime import datetime
 from core.types import AgentState, AgentRole, Message

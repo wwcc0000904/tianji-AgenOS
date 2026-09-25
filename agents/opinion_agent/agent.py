@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 舆论 Agent（淘股吧 + 东方财富爬虫 + DeepSeek 情感分析）"""
+"""天途投研 Agent - 舆论 Agent（淘股吧 + 东方财富爬虫 + DeepSeek 情感分析）"""
 import requests
 import re
 from datetime import datetime

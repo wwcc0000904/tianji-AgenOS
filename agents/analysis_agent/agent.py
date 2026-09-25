@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 分析 Agent（技术形态 + 量价分析 + 技术指标 + DeepSeek 研报摘要）"""
+"""天途投研 Agent - 分析 Agent（技术形态 + 量价分析 + 技术指标 + DeepSeek 研报摘要）"""
 import numpy as np
 import pandas as pd
 from datetime import datetime

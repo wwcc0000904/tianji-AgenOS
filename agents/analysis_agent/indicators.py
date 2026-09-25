@@ -1,4 +1,4 @@
-"""天玑投研 Agent — 技术指标计算（pandas 原生实现）
+"""天途投研 Agent — 技术指标计算（pandas 原生实现）
 
 MACD / KDJ / RSI / BOLL，不依赖 TA-Lib。
 输入: DataFrame (需含 close, high, low 列，按 trade_date 升序排列)

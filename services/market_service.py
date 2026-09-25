@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 市场数据服务（市场全貌 + 重点关注股票分析）"""
+"""天途投研 Agent - 市场数据服务（市场全貌 + 重点关注股票分析）"""
 import os
 import time
 from datetime import datetime, timedelta
@@ -8,6 +8,60 @@ import numpy as np
 import pandas as pd
 
 from agents.analysis_agent.indicators import compute_all
+
+# 内置股票名称映射（tushare stock_basic 限频时兜底）
+BUILTIN_NAMES = {
+    "600519.SH": "贵州茅台", "000858.SZ": "五粮液", "000568.SZ": "泸州老窖",
+    "600809.SH": "山西汾酒", "002304.SZ": "洋河股份", "000596.SZ": "古井贡酒",
+    "600036.SH": "招商银行", "601166.SH": "兴业银行", "600016.SH": "民生银行",
+    "601398.SH": "工商银行", "601939.SH": "建设银行", "601288.SH": "农业银行",
+    "601988.SH": "中国银行", "600000.SH": "浦发银行", "600015.SH": "华夏银行",
+    "601328.SH": "交通银行", "601818.SH": "光大银行", "000001.SZ": "平安银行",
+    "601318.SH": "中国平安", "601628.SH": "中国人寿", "601601.SH": "中国太保",
+    "600030.SH": "中信证券", "601211.SH": "国泰君安", "600837.SH": "海通证券",
+    "601688.SH": "华泰证券", "300059.SZ": "东方财富",
+    "300750.SZ": "宁德时代", "002594.SZ": "比亚迪", "601127.SH": "赛力斯",
+    "000625.SZ": "长安汽车", "600104.SH": "上汽集团",
+    "002475.SZ": "立讯精密", "600745.SH": "闻泰科技", "002241.SZ": "歌尔股份",
+    "600276.SH": "恒瑞医药", "300760.SZ": "迈瑞医疗", "000538.SZ": "云南白药",
+    "601899.SH": "紫金矿业", "600585.SH": "海螺水泥",
+    "600031.SH": "三一重工", "000651.SZ": "格力电器",
+    "000333.SZ": "美的集团", "002415.SZ": "海康威视",
+    "600887.SH": "伊利股份", "603288.SH": "海天味业",
+    "601857.SH": "中国石油", "600028.SH": "中国石化", "600900.SH": "长江电力",
+    "601985.SH": "中国核电", "601668.SH": "中国建筑",
+    "600309.SH": "万华化学", "600703.SH": "三安光电",
+    "002230.SZ": "科大讯飞", "300124.SZ": "汇川技术",
+    "688981.SH": "中芯国际", "688012.SH": "中微公司",
+    "601390.SH": "中国中铁", "601186.SH": "中国铁建", "601800.SH": "中国交建",
+    "600048.SH": "保利发展", "001979.SZ": "招商蛇口",
+    "002714.SZ": "牧原股份", "000002.SZ": "万科A",
+    "300274.SZ": "阳光电源", "601012.SH": "隆基绿能",
+    "600438.SH": "通威股份", "688599.SH": "天合光能",
+    "600690.SH": "海尔智家", "000100.SZ": "TCL科技",
+    "002352.SZ": "顺丰控股", "601111.SH": "中国国航",
+    "601919.SH": "中远海控", "002129.SZ": "中环股份",
+    "600660.SH": "福耀玻璃", "600741.SH": "华域汽车",
+    "601225.SH": "陕西煤业", "601088.SH": "中国神华",
+    "600019.SH": "宝钢股份", "002027.SZ": "分众传媒",
+    "603259.SH": "药明康德", "300015.SZ": "爱尔眼科",
+    "688256.SH": "寒武纪", "688111.SH": "金山办公",
+    "002371.SZ": "北方华创", "600570.SH": "恒生电子",
+    "600588.SH": "用友网络", "000063.SZ": "中兴通讯",
+    "600941.SH": "中国移动", "600050.SH": "中国联通",
+    "002142.SZ": "宁波银行", "600958.SH": "东方证券",
+    "601878.SH": "浙商证券", "601236.SH": "红塔证券",
+    "601377.SH": "兴业证券", "601555.SH": "东吴证券",
+    "601990.SH": "南京证券", "601162.SH": "天风证券",
+    "601108.SH": "财通证券", "002736.SZ": "国信证券",
+    "300498.SZ": "温氏股份", "300014.SZ": "亿纬锂能",
+    "300413.SZ": "芒果超媒", "300433.SZ": "蓝思科技",
+    "300782.SZ": "卓胜微", "300661.SZ": "圣邦股份",
+    "688008.SH": "澜起科技", "002916.SZ": "深南电路",
+    "002938.SZ": "鹏鼎控股", "603501.SH": "韦尔股份",
+    "600183.SH": "生益科技", "002463.SZ": "沪电股份",
+    "601138.SH": "工业富联",
+}
 
 
 class MarketService:
@@ -85,7 +139,7 @@ class MarketService:
             except Exception:
                 continue
 
-        # 拉取 3 个指数
+        # 拉取 3 个指数（带重试）
         indices = {}
         index_codes = [
             ("000001.SH", "上证指数"),
@@ -96,49 +150,47 @@ class MarketService:
             start = dates[-1]
             end = dates[0]
             for code, name in index_codes:
-                try:
-                    idx_df = pro.index_daily(ts_code=code, start_date=start, end_date=end)
-                    if idx_df is not None and len(idx_df) > 0:
-                        idx_df = idx_df.sort_values("trade_date")
-                        indices[code] = {
-                            "name": name,
-                            "data": [
-                                {"date": r["trade_date"], "close": round(r["close"], 2),
-                                 "pct_chg": round(r.get("pct_chg", 0), 2)}
-                                for _, r in idx_df.iterrows()
-                            ],
-                        }
-                    time.sleep(1.2)
-                except Exception:
-                    continue
+                for attempt in range(3):
+                    try:
+                        idx_df = pro.index_daily(ts_code=code, start_date=start, end_date=end)
+                        if idx_df is not None and len(idx_df) > 0:
+                            idx_df = idx_df.sort_values("trade_date")
+                            indices[code] = {
+                                "name": name,
+                                "data": [
+                                    {"date": r["trade_date"], "close": round(r["close"], 2),
+                                     "pct_chg": round(r.get("pct_chg", 0), 2)}
+                                    for _, r in idx_df.iterrows()
+                                ],
+                            }
+                        break
+                    except Exception as e:
+                        if "exceed" in str(e).lower() or "频" in str(e):
+                            time.sleep(5 * (attempt + 1))
+                        else:
+                            print(f"[MarketService] index_daily {code} 失败: {e}")
+                            break
+                time.sleep(1.5)
 
-        # 成交量 TOP 20（取最新一天）
+        # 成交量 TOP 20（取最新一天，用 BUILTIN_NAMES 查名称避免限频）
         top_volume_stocks = []
         if dates:
             try:
                 latest = pro.daily(trade_date=dates[0])
                 if latest is not None and len(latest) > 0:
-                    # 获取名称
-                    stock_names = {}
-                    try:
-                        basic = pro.stock_basic(fields="ts_code,name")
-                        if basic is not None:
-                            stock_names = dict(zip(basic["ts_code"], basic["name"]))
-                    except Exception:
-                        pass
                     top20 = latest.nlargest(20, "vol")
                     for _, r in top20.iterrows():
                         code = r["ts_code"]
                         top_volume_stocks.append({
                             "ts_code": code,
-                            "name": stock_names.get(code, code),
+                            "name": BUILTIN_NAMES.get(code, code),
                             "close": round(r.get("close", 0), 2),
                             "pct_chg": round(r.get("pct_chg", 0), 2),
                             "vol": round(r.get("vol", 0)),
                             "amount": round(r.get("amount", 0) / 1e4, 2),  # 万元→亿元
                         })
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"[MarketService] TOP20 失败: {e}")
 
         return {
             "dates": dates,
@@ -297,7 +349,7 @@ class MarketService:
         df = df.sort_values("trade_date").reset_index(drop=True)
 
         # 获取股票名称
-        name = ts_code
+        name = BUILTIN_NAMES.get(ts_code, ts_code)
         try:
             basic = pro.stock_basic(ts_code=ts_code, fields="ts_code,name")
             if basic is not None and len(basic) > 0:
@@ -500,12 +552,7 @@ class MarketService:
         """模拟股票分析数据"""
         np.random.seed(hash(ts_code) % 2**31)
 
-        mock_names = {
-            "600519.SH": "贵州茅台", "000001.SZ": "平安银行",
-            "300750.SZ": "宁德时代", "002594.SZ": "比亚迪",
-            "600036.SH": "招商银行", "000858.SZ": "五粮液",
-        }
-        name = mock_names.get(ts_code, ts_code)
+        name = BUILTIN_NAMES.get(ts_code, ts_code)
 
         base_price = np.random.uniform(20, 200)
         close = round(base_price, 2)

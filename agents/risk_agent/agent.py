@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 风控 Agent"""
+"""天途投研 Agent - 风控 Agent"""
 import numpy as np
 from agents.base_agent import BaseAgent
 from core.types import AgentRole

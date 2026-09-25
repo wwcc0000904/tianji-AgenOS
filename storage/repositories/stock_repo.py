@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 股票数据 CRUD"""
+"""天途投研 Agent - 股票数据 CRUD"""
 from storage.db import get_db
 
 

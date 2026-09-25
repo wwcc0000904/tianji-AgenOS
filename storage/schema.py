@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 数据库 Schema"""
+"""天途投研 Agent - 数据库 Schema"""
 from storage.db import get_db
 
 SCHEMA_SQL = """

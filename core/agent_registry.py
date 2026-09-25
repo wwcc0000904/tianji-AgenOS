@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 代理注册表"""
+"""天途投研 Agent - 代理注册表"""
 from typing import Dict, Optional, List
 from datetime import datetime
 from core.types import AgentRole

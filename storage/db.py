@@ -1,4 +1,4 @@
-"""天玑投研 Agent - SQLite 数据库连接管理"""
+"""天途投研 Agent - SQLite 数据库连接管理"""
 import os
 import sqlite3
 import threading

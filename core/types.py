@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 核心类型定义"""
+"""天途投研 Agent - 核心类型定义"""
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from enum import Enum, auto

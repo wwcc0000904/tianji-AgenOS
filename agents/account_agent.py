@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 账户 Agent（持仓管理、成本价、盈亏计算）"""
+"""天途投研 Agent - 账户 Agent（持仓管理、成本价、盈亏计算）"""
 from datetime import datetime
 from agents.base_agent import BaseAgent
 from core.types import AgentRole

@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 策略 Agent（多因子评分 + 信号生成）"""
+"""天途投研 Agent - 策略 Agent（多因子评分 + 信号生成）"""
 import numpy as np
 from agents.base_agent import BaseAgent
 from core.types import AgentRole

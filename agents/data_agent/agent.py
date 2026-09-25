@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 数据 Agent"""
+"""天途投研 Agent - 数据 Agent"""
 from datetime import datetime, timedelta
 from agents.base_agent import BaseAgent
 from core.types import AgentRole

@@ -1,4 +1,4 @@
-"""天玑投研 Agent - 事件驱动回测引擎"""
+"""天途投研 Agent - 事件驱动回测引擎"""
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
